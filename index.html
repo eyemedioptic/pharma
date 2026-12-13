@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-build" content="20261213123615">
+<meta name="app-build" content="20261213130749">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>epharma24h - Nhà Thuốc &amp; Phòng khám</title>
-<meta name="claude:search" content="Phần mềm quản lý nhà thuốc và phòng khám thẩm mỹ bằng tiếng Việt. Bán thuốc, kho, toa thuốc, sổ quỹ; hồ sơ khách hàng, lịch hẹn, dịch vụ và bảng giá, tư vấn báo giá, thu cọc, ảnh trước sau, lịch tái khám hậu phẫu. Bật tắt nhóm chức năng theo chi nhánh.">
+<meta name="claude:search" content="Phần mềm quản lý nhà thuốc và phòng khám thẩm mỹ bằng tiếng Việt. Bán thuốc, kho, toa thuốc, sổ quỹ; hồ sơ khách hàng, lịch hẹn, dịch vụ và bảng giá, tư vấn báo giá, thu cọc, ảnh trước sau, lịch tái khám hậu phẫu. Bật tắt nhóm chức năng theo chi nhánh. Quét mã vạch sản phẩm bằng máy quét hoặc camera.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
@@ -522,7 +522,7 @@ function scFinish(){const code=SC.buf,el=SC.el,v0=SC.v0;scReset();
   if(el&&v0!=null){el.value=v0;el.dispatchEvent(new Event('input',{bubbles:true}))}
   onScan(code)}
 document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.key==='Shift')return;
+  if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.key==='Shift'||e.target?.dataset?.scanmode)return;
   const now=e.timeStamp||performance.now(),gap=now-SC.last;SC.last=now;
   if(e.key==='Enter'||e.key==='Tab'){if(SC.buf.length>=4&&gap<60){e.preventDefault();e.stopPropagation();scFinish()}else scReset();return}
   if(!e.key||e.key.length!==1||e.repeat){scReset();return}
@@ -575,7 +575,8 @@ function scanMsg(t,err){if(camState)return{msg:t,err};toast(t)}
 /* xử lý một mã vạch quét được, tuỳ màn hình đang mở */
 function onScan(raw,fromCam){const code=bcNorm(raw);if(!code)return;
   const mb=[...document.querySelectorAll('.modal-bg')].pop();
-  if(mb){const f=mb.querySelector('input[data-barcode]:focus')||[...mb.querySelectorAll('input[data-barcode]')].find(i=>!i.value.trim());
+  if(mb){const sm=mb.querySelector('[data-scanmode]');if(sm&&sm._onCode)return sm._onCode(code);
+    const f=mb.querySelector('input[data-barcode]:focus')||[...mb.querySelectorAll('input[data-barcode]')].find(i=>!i.value.trim());
     if(f){f.value=code;f.dispatchEvent(new Event('input',{bubbles:true}));return scanMsg('Đã điền mã '+code)}
     const q=mb.querySelector('input[data-scanq]');if(q){q.value=code;q.dispatchEvent(new Event('input',{bubbles:true}));return}return}
   if(!me)return;
@@ -583,10 +584,35 @@ function onScan(raw,fromCam){const code=bcNorm(raw);if(!code)return;
   if(me.role==='customer'){if(!hit||khoOf(hit.p)!=='duoc')return scanMsg('Không tìm thấy sản phẩm có mã '+code+'.',true);if(view!=='san-pham'){location.hash='san-pham';show('san-pham')}shopAdd(hit.p,hit.unit);return scanMsg('Đã thêm 1 '+hit.unit+' '+hit.p.name)}
   if(!hit){camState&&camState.close();scanUnknown(code);return}
   const {p,unit}=hit;
-  if(view==='ban-hang'&&can('ban_hang',curBranch)){addToCart({pid:p.id,name:p.name,unit,qty:1,price:priceOf(p,unit),note:'',src:'Sản phẩm'});return scanMsg('Đã thêm 1 '+unit+' '+p.name+' · '+money(priceOf(p,unit)))}
-  if(view==='nhap-hang'&&can('kho_nhap',curBranch)){if(!nh)nhStart([]);nhAdd(p.id,true,unit);VIEW_RENDER['nhap-hang']();return scanMsg('Đã thêm 1 '+unit+' '+p.name+' vào phiếu nhập')}
+  if(view==='ban-hang'&&can('ban_hang',curBranch))return scanMsg(scanSale(p,unit));
+  if(view==='nhap-hang'&&can('kho_nhap',curBranch))return scanMsg(scanNhap(p,unit));
   if(view==='chinh-kho'){camState&&camState.close();ckQ=code;VIEW_RENDER['chinh-kho']();return}
   camState&&camState.close();scanInfo(p,unit,code);
+}
+function scanSale(p,unit){addToCart({pid:p.id,name:p.name,unit,qty:1,price:priceOf(p,unit),note:'',src:'Sản phẩm'});const c=cart.find(x=>x.pid===p.id&&x.unit===unit&&!x.sid);return 'Đã thêm 1 '+unit+' '+p.name+' · '+money(priceOf(p,unit))+(c&&c.qty>1?' (trong đơn: '+nf(c.qty)+' '+unit+')':'')}
+function scanNhap(p,unit){if(!nh)nhStart([]);nhAdd(p.id,true,unit);VIEW_RENDER['nhap-hang']();const l=nh.lines.find(x=>x.pid===p.id&&x.unit===unit);return 'Đã thêm 1 '+unit+' '+p.name+' vào phiếu nhập'+(l&&num(l.qty)>1?' (trên phiếu: '+nf(l.qty)+' '+unit+')':'')}
+/* chế độ quét liên tục: Bán hàng / Nhập hàng bằng mã code */
+function openScanMode(kind){
+  const sale=kind==='ban';const v=sale?'ban-hang':'nhap-hang';
+  if(sale?!can('ban_hang',curBranch):!can('kho_nhap',curBranch)){toast('Bạn không có quyền '+(sale?'bán hàng':'nhập hàng')+' tại chi nhánh này.');return}
+  if(view!==v){location.hash=v;show(v)}if(!sale&&!nh){nhStart([]);VIEW_RENDER['nhap-hang']()}
+  const log=h('div',{class:'stack',style:'gap:4px;max-height:40vh;overflow-y:auto'}),sum=h('div',{class:'small muted'});
+  const inp=h('input',{type:'text',inputmode:'numeric',autocomplete:'off','data-scanmode':'1',placeholder:isTouch?'Gõ mã rồi bấm Thêm, hoặc mở camera':'Quét mã bằng máy quét, hoặc gõ mã rồi Enter',style:'font-size:18px;padding:12px'});
+  const upd=()=>{sum.textContent=sale?'Đơn hiện tại: '+cart.length+' dòng · '+money(cart.reduce((a,c)=>a+num(c.qty)*num(c.price),0)):'Phiếu nhập: '+nh.lines.length+' dòng · '+money(nhTotal())};
+  const note=(t,err)=>{log.prepend(h('div',{class:'small',style:err?'color:var(--danger)':''},new Date().toLocaleTimeString('vi-VN')+' · '+t));upd()};
+  const handle=raw=>{const code=bcNorm(raw);if(!code)return;const hit=findBarcode(code);
+    if(!hit){camState&&camState.close();note('Mã '+code+' chưa có trong danh mục',true);scanUnknown(code,()=>{upd();inp.focus()});return}
+    const t=sale?scanSale(hit.p,hit.unit):scanNhap(hit.p,hit.unit);note(t);return t};
+  inp._onCode=handle;
+  const go=()=>{const v2=inp.value;inp.value='';handle(v2);inp.focus()};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();go()}});
+  upd();
+  modal(sale?'Bán hàng bằng mã code':'Nhập hàng bằng mã code',h('div',{class:'stack'},
+    h('div',{class:'small muted'},isTouch?'Bấm "Mở camera" rồi đưa mã vạch vào khung, mỗi lần đọc được mã sẽ thêm 1 đơn vị.':'Cắm máy quét USB/Bluetooth rồi quét liên tiếp từng sản phẩm, mỗi lần quét thêm 1 đơn vị. Có thể gõ mã bằng tay rồi bấm Enter.'),
+    h('div',{class:'scanrow'},inp,h('button',{class:'btn',type:'button',onclick:go},'Thêm')),
+    h('div',{},h('button',{class:'btn'+(isTouch?' pri':''),type:'button',onclick:()=>openCamera(handle,{title:sale?'Bán hàng bằng mã code':'Nhập hàng bằng mã code'})},'📷 Mở camera')),
+    sum,log),()=>{},sale?'Xem đơn & thanh toán':'Xem phiếu nhập');
+  if(isTouch)openCamera(handle,{title:sale?'Bán hàng bằng mã code':'Nhập hàng bằng mã code'});
 }
 function scanInfo(p,unit,code){
   const m=modal(p.name,h('div',{class:'stack'},h('div',{class:'small muted'},'Mã vạch '+code+' · đơn vị '+unit),
@@ -597,7 +623,7 @@ function scanInfo(p,unit,code){
       can('kho_sua')?h('button',{class:'btn',onclick:()=>{m.close();editProduct(p)}},'Sửa'):null));
 }
 async function setBarcode(p,unit,code){const o=structuredClone(S.products[p.id]||p);delete o.id;o.units=(o.units||[]).map(u=>u.name===unit?{...u,barcode:[...bcList(u),code].join(', ')}:u);o.updatedAt=nowIso();await store.save('products',p.id,o)}
-function scanUnknown(code){
+function scanUnknown(code,after){
   if(!can('kho_sua')){modal('Chưa có mã '+code,h('div',{},'Chưa có sản phẩm nào gán mã vạch này. Nhờ quản lý gán mã trong mục Sản phẩm.'));return}
   let pick=null;const res=h('div'),uSel=h('select');
   const q=h('input',{type:'search',placeholder:'Gõ tên sản phẩm để gán mã này…',autocomplete:'off',oninput:draw});
@@ -606,7 +632,7 @@ function scanUnknown(code){
     if(q.value&&!list.length)res.replaceChildren(h('div',{class:'small muted'},'Không tìm thấy sản phẩm.'))}
   const m=modal('Mã vạch mới: '+code,h('div',{class:'stack'},h('div',{class:'small muted'},'Chưa có sản phẩm nào có mã này. Gán mã cho sản phẩm có sẵn, hoặc tạo sản phẩm mới.'),q,res,h('label',{class:'f'},'Mã này dùng cho đơn vị',uSel)),async()=>{
     const p=pick&&S.products[pick];if(!p)fail('Chọn sản phẩm cần gán mã.');await setBarcode(p,uSel.value||baseUnit(p).name,code);toast('Đã gán mã '+code+' cho '+p.name);
-    if(view==='ban-hang'&&can('ban_hang',curBranch)){const u=uSel.value||baseUnit(p).name;addToCart({pid:p.id,name:p.name,unit:u,qty:1,price:priceOf(p,u),note:'',src:'Sản phẩm'})}},'Gán mã',
+    const u=uSel.value||baseUnit(p).name;if(view==='ban-hang'&&can('ban_hang',curBranch))scanSale(p,u);else if(view==='nhap-hang'&&can('kho_nhap',curBranch))scanNhap(p,u);after&&after()},'Gán mã',
     h('button',{class:'btn',style:'margin-right:auto',onclick:()=>{m.close();editProduct(null,{barcode:code})}},'+ Tạo sản phẩm mới'));
 }
 function prodSelect(val,onchange){return h('select',{onchange,value:val||''},h('option',{value:''},'— Chọn thuốc —'),prodList().filter(p=>khoOf(p)==='duoc'||p.id===val).map(p=>h('option',{value:p.id},p.name)))}
@@ -1042,7 +1068,7 @@ function renderSaleSrc(){
     const q=h('input',{type:'search',id:'spSearch',placeholder:'Gõ tên hoặc quét mã vạch…',value:spQuery,oninput:e=>{spQuery=e.target.value;renderSpResults()}});
     if(saleKho&&!khoList().some(k=>k.id===saleKho))saleKho='';
     const ks=h('div',{class:'presets'},h('button',{type:'button','aria-pressed':!saleKho,onclick:()=>{saleKho='';renderSaleSrc()}},'Tất cả kho'),khoList().map(k=>h('button',{type:'button','aria-pressed':saleKho===k.id,onclick:()=>{saleKho=k.id;renderSaleSrc()}},k.name)));
-    box.replaceChildren(ks,h('div',{class:'scanrow'},q,scanBtn()),scanHint()||'',h('div',{id:'spResults'}));renderSpResults();
+    box.replaceChildren(h('div',{},h('button',{class:'btn pri',type:'button',onclick:()=>openScanMode('ban')},'▥ Bán hàng bằng mã code')),ks,h('div',{class:'scanrow'},q,scanBtn()),scanHint()||'',h('div',{id:'spResults'}));renderSpResults();
   }else if(saleMode==='dv'){renderSvcPane(box)}
   else if(saleMode==='toa'){renderToaPane(box)}
   else{renderLieuPane(box)}
@@ -1849,14 +1875,14 @@ function userMenu(){
 /* ================= TIỆN ÍCH ================= */
 var VIEW_RENDER={};
 const TI_GROUPS=[
-  ['Quản lý đơn hàng',[['don-hang:all','Danh sách đơn hàng'],['don-hang:nhap','Đơn nháp'],['dat-hang','Đơn chờ xác nhận'],['khach','Khách hàng']]],
-  ['Quản lý sản phẩm',[['kho','Sản phẩm'],['ton-kho','Kho hàng'],['can-nhap','Cần nhập bổ sung'],['nhap-hang','Nhập hàng'],['chinh-kho','Chỉnh kho']]],
+  ['Quản lý đơn hàng',[['ban-hang:scan','Bán hàng bằng mã code'],['don-hang:all','Danh sách đơn hàng'],['don-hang:nhap','Đơn nháp'],['dat-hang','Đơn chờ xác nhận'],['khach','Khách hàng']]],
+  ['Quản lý sản phẩm',[['kho','Sản phẩm'],['ton-kho','Kho hàng'],['can-nhap','Cần nhập bổ sung'],['nhap-hang','Nhập hàng'],['nhap-hang:scan','Nhập hàng bằng mã code'],['chinh-kho','Chỉnh kho']]],
   ['Tài chính & Báo cáo',[['so-quy','Sổ quỹ'],['bao-cao','Báo cáo doanh thu']]],
   ['Hệ thống',[['cai-dat','Chi nhánh'],['cai-dat:staff','Nhân viên'],['doi-tac','Đối tác & CTV'],['hop-dong','Hợp đồng lao động'],['cham-cong','Chấm công'],['qr-bank','Mã QR Code ngân hàng']]]];
-const TI_NAME={};TI_GROUPS.forEach(g=>g[1].forEach(([k,l])=>{if(!TI_NAME[k.split(':')[0]])TI_NAME[k.split(':')[0]]=l}));Object.assign(TI_NAME,{toa:'Theo toa',lieu:'Theo liều','cai-dat':'Chi nhánh & nhân viên'});
+const TI_NAME={};TI_GROUPS.forEach(g=>g[1].forEach(([k,l])=>{if(!k.endsWith(':scan')&&!TI_NAME[k.split(':')[0]])TI_NAME[k.split(':')[0]]=l}));Object.assign(TI_NAME,{toa:'Theo toa',lieu:'Theo liều','cai-dat':'Chi nhánh & nhân viên'});
 const todayKey=()=>dKey(new Date());
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-function goTile(key){const[v,arg]=key.split(':');if(v==='don-hang')ordSt=arg==='nhap'?'nhap':'all';location.hash=v;show(v);if(arg==='staff')setTimeout(()=>{const e=$('staffList');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+function goTile(key){const[v,arg]=key.split(':');if(arg==='scan'){openScanMode(v==='ban-hang'?'ban':'nhap');return}if(v==='don-hang')ordSt=arg==='nhap'?'nhap':'all';location.hash=v;show(v);if(arg==='staff')setTimeout(()=>{const e=$('staffList');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
 $('crumbBack').addEventListener('click',()=>{location.hash='tien-ich';show('tien-ich')});
 function tileHint(k){
   const br=curBranch;
@@ -1933,7 +1959,7 @@ function nhDrawLines(){const box=$('nhLines');if(!box||!nh)return;
 VIEW_RENDER['nhap-hang']=function(){const box=$('nhBody');if(!box)return;
   if(!nh){
     const list=Object.values(S.imports).filter(mine).filter(x=>x.kind==='nhap'&&(x.branchId||'main')===curBranch).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,100);
-    fillBox(box,h('div',{},h('button',{class:'btn pri',onclick:()=>{nhStart([]);VIEW_RENDER['nhap-hang']()}},'+ Phiếu nhập hàng')),
+    fillBox(box,h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},h('button',{class:'btn pri',onclick:()=>{nhStart([]);VIEW_RENDER['nhap-hang']()}},'+ Phiếu nhập hàng'),h('button',{class:'btn',onclick:()=>openScanMode('nhap')},'▥ Nhập hàng bằng mã code')),
       h('h3',{},'Phiếu nhập gần đây · '+branchName(curBranch)),
       list.length?h('div',{class:'stack',style:'gap:6px'},list.map(x=>h('details',{class:'order'},
         h('summary',{},h('span',{class:'code'},x.code),h('span',{class:'muted small'},new Date(x.createdAt).toLocaleString('vi-VN')),h('span',{},x.supplier||'Không ghi NCC'),x.paid?h('span',{class:'chip'},'Đã chi '+(METHODS[x.method]||'')):h('span',{class:'chip',style:'color:var(--danger)'},'Chưa trả NCC'),h('span',{class:'num',style:'margin-left:auto;font-weight:700'},money(x.total))),
@@ -1946,7 +1972,7 @@ VIEW_RENDER['nhap-hang']=function(){const box=$('nhBody');if(!box)return;
   fillBox(box,
     h('div',{class:'grid2'},h('label',{class:'f'},'Nhà cung cấp',sup),h('label',{class:'f'},'Ghi chú',h('input',{value:nh.note,placeholder:'Số hoá đơn, ghi chú…',oninput:e=>nh.note=e.target.value}))),
     h('h3',{},'1. Chọn kho và sản phẩm'),
-    h('div',{class:'grid2'},h('label',{class:'f'},'Nhập vào kho',khoSel),h('label',{class:'f'},'Tìm sản phẩm',h('div',{class:'scanrow'},search,scanBtn()))),scanHint(),
+    h('div',{class:'grid2'},h('label',{class:'f'},'Nhập vào kho',khoSel),h('label',{class:'f'},'Tìm sản phẩm',h('div',{class:'scanrow'},search,scanBtn()))),h('div',{},h('button',{class:'btn',type:'button',onclick:()=>openScanMode('nhap')},'▥ Nhập hàng bằng mã code')),scanHint(),
     h('div',{id:'nhRes',class:'stack',style:'gap:4px;max-height:320px;overflow-y:auto'}),
     h('h3',{},'2. Số lượng, đơn vị, giá nhập'),
     h('div',{id:'nhLines',class:'stack',style:'gap:8px'}),
