@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-build" content="20261213160908">
+<meta name="app-build" content="20261214003734">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -115,6 +115,7 @@ table.sched th[scope=row]{color:var(--ink,inherit);font-size:13px}
 table.sched td{padding:3px;min-width:76px}
 table.sched .today{background:var(--chip)}
 .scell{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start;min-height:34px;width:100%;padding:4px;border-radius:6px}
+table.paytbl td.num{white-space:nowrap}
 .scell:hover{outline:1px dashed var(--accent)}
 .scell:focus-visible{outline:2px solid var(--accent)}
 .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
@@ -2081,7 +2082,7 @@ $('addPartner').addEventListener('click',()=>editPartner());
 
 /* ---------- hợp đồng lao động ---------- */
 const CT_KINDS={'thu-viec':'Thử việc','xac-dinh':'Có thời hạn','khong-xac-dinh':'Không xác định thời hạn','thoi-vu':'Thời vụ / cộng tác'};
-const ctList=()=>Object.values(S.contracts).filter(mine).filter(c=>mgrOk()||c.staffId===me?.id);
+const ctList=()=>Object.values(S.contracts).filter(c=>c.type!=='payslip').filter(mine).filter(c=>mgrOk()||c.staffId===me?.id);
 function ctState(c){if(!c.end)return{t:'Đang hiệu lực'};const days=Math.round((new Date(c.end+'T00:00')-new Date(todayKey()+'T00:00'))/864e5);
   if(days<0)return{t:'Hết hạn',warn:true,bad:true};if(days<=30)return{t:'Còn '+days+' ngày',warn:true};return{t:'Đang hiệu lực'}}
 const staffPick=()=>Object.values(S.staff).filter(s=>s.active!==false&&mine(s)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
@@ -2090,17 +2091,17 @@ VIEW_RENDER['hop-dong']=function(){const box=$('ctBody');if(!box)return;$('addCo
   fillBox(box,list.length?h('div',{class:'tblwrap'},h('table',{class:'tcards'},h('thead',{},h('tr',{},h('th',{},'Nhân viên'),h('th',{},'Loại hợp đồng'),h('th',{},'Thời hạn'),h('th',{class:'r'},'Lương'),h('th',{},'Trạng thái'),h('th',{class:'r'},''))),
     h('tbody',{},list.map(c=>{const s=ctState(c);return h('tr',{},h('td',{},h('b',{},c.staffName||S.staff[c.staffId]?.name||'—'),c.position?h('div',{class:'note'},c.position):null),h('td',{},CT_KINDS[c.kind]||''),
       h('td',{class:'small'},(c.start?dShow(new Date(c.start+'T00:00')):'?')+' → '+(c.end?dShow(new Date(c.end+'T00:00')):'không thời hạn')),
-      h('td',{class:'r num'},money(c.salary),num(c.allowance)?h('div',{class:'note'},'Phụ cấp '+money(c.allowance)):null),
+      h('td',{class:'r num'},money(c.salary),h('div',{class:'note'},PAY_TYPES[c.payType||'thang']),num(c.allowance)?h('div',{class:'note'},'Phụ cấp '+money(c.allowance)):null),
       h('td',{},h('span',{class:'chip',style:s.warn?'color:var(--danger)':''},s.t)),
       h('td',{class:'r'},mgrOk()?h('span',{style:'display:inline-flex;gap:6px'},h('button',{class:'btn sm',onclick:()=>editContract(c)},'Sửa'),confirmBtn('Xoá',()=>store.remove('contracts',c.id))):null))})))):h('div',{class:'empty'},mgrOk()?'Chưa có hợp đồng nào. Bấm "+ Hợp đồng" để thêm.':'Bạn chưa có hợp đồng nào được ghi nhận.'));
 };
 function editContract(c){const isNew=!c;c=c||{kind:'xac-dinh',start:todayKey()};
   const sp=h('select',{},staffPick().map(s=>h('option',{value:s.id,selected:c.staffId===s.id},s.name+' · '+branchName(s.branchId))));
   const k=h('select',{},Object.entries(CT_KINDS).map(([v,l])=>h('option',{value:v,selected:c.kind===v},l)));
-  const st=h('input',{type:'date',value:c.start||''}),en=h('input',{type:'date',value:c.end||''}),sal=h('input',{type:'number',min:'0',step:'100000',value:c.salary??''}),al=h('input',{type:'number',min:'0',step:'100000',value:c.allowance??''}),pos=h('input',{value:c.position||'',placeholder:'VD: Điều dưỡng'}),nt=h('input',{value:c.note||''});
-  modal(isNew?'Thêm hợp đồng lao động':'Sửa hợp đồng',h('div',{class:'grid2'},h('label',{class:'f'},'Nhân viên *',sp),h('label',{class:'f'},'Loại hợp đồng',k),h('label',{class:'f'},'Ngày bắt đầu',st),h('label',{class:'f'},'Ngày kết thúc (để trống nếu không thời hạn)',en),h('label',{class:'f'},'Lương (đ/tháng)',sal),h('label',{class:'f'},'Phụ cấp (đ/tháng)',al),h('label',{class:'f'},'Chức danh',pos),h('label',{class:'f'},'Ghi chú',nt)),async()=>{
+  const pt=h('select',{onchange:()=>salL.firstChild.textContent='Mức lương ('+PAY_UNIT[pt.value]+')'},Object.entries(PAY_TYPES).map(([v,l])=>h('option',{value:v,selected:(c.payType||'thang')===v},l)));const st=h('input',{type:'date',value:c.start||''}),en=h('input',{type:'date',value:c.end||''}),sal=h('input',{type:'number',min:'0',step:'100000',value:c.salary??''}),al=h('input',{type:'number',min:'0',step:'100000',value:c.allowance??''}),pos=h('input',{value:c.position||'',placeholder:'VD: Điều dưỡng'}),nt=h('input',{value:c.note||''});
+  const salL=h('label',{class:'f'},'Mức lương ('+PAY_UNIT[c.payType||'thang']+')',sal);modal(isNew?'Thêm hợp đồng lao động':'Sửa hợp đồng',h('div',{class:'grid2'},h('label',{class:'f'},'Nhân viên *',sp),h('label',{class:'f'},'Loại hợp đồng',k),h('label',{class:'f'},'Ngày bắt đầu',st),h('label',{class:'f'},'Ngày kết thúc (để trống nếu không thời hạn)',en),h('label',{class:'f'},'Kiểu lương',pt),salL,h('label',{class:'f'},'Phụ cấp (đ/tháng)',al),h('label',{class:'f'},'Chức danh',pos),h('label',{class:'f'},'Ghi chú',nt)),async()=>{
     const s=S.staff[sp.value];if(!s)fail('Chọn nhân viên.');if(en.value&&st.value&&en.value<st.value)fail('Ngày kết thúc phải sau ngày bắt đầu.');
-    await store.save('contracts',isNew?uid():c.id,{staffId:s.id,staffName:s.name,branchId:s.branchId||'main',kind:k.value,start:st.value,end:en.value,salary:num(sal.value),allowance:num(al.value),position:pos.value.trim(),note:nt.value.trim(),updatedAt:nowIso()})})}
+    await store.save('contracts',isNew?uid():c.id,{staffId:s.id,staffName:s.name,branchId:s.branchId||'main',kind:k.value,payType:pt.value,start:st.value,end:en.value,salary:num(sal.value),allowance:num(al.value),position:pos.value.trim(),note:nt.value.trim(),updatedAt:nowIso()})})}
 $('addContract').addEventListener('click',()=>editContract());
 
 /* ---------- chấm công ---------- */
@@ -2228,17 +2229,17 @@ function schedBox(staff){if(!ccWeek)ccWeek=weekStart(todayKey());const t=todayKe
         return h('td',{class:d===t?'today':''},h('button',{type:'button',class:'scell','aria-label':'Xếp lịch '+s.name+' ngày '+dShow(new Date(d+'T00:00')),onclick:()=>editPlan(s,d)},pl.length?pl.map(p=>h('span',{class:'chip',title:slotLabel(p)},slotShort(p))):h('span',{class:'muted'},'+')))}))))))
     :h('div',{class:'empty'},'Chi nhánh chưa có nhân viên.'))}
 function shiftBox(){const c=shiftCfg();
-  return h('div',{class:'panel stack'},h('div',{class:'bar',style:'margin:0'},h('h2',{class:'grow'},'Giờ các ca & trừ lương'),isAdmin()?h('button',{class:'btn sm',onclick:editShifts},'Sửa'):null),
+  return h('div',{class:'panel stack'},h('div',{class:'bar',style:'margin:0'},h('h2',{class:'grow'},'Giờ các ca, trừ lương & công chuẩn'),isAdmin()?h('button',{class:'btn sm',onclick:editShifts},'Sửa'):null),
     h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},c.list.map(x=>h('span',{class:'chip'},x.name+': '+x.start+' – '+x.end))),
-    h('div',{class:'small muted'},'Check-in sau giờ vào ca là đi trễ; check-out trước giờ ra ca là về sớm. Phút trễ + về sớm cộng lại để trừ lương: '+(c.perMin?money(c.perMin)+' / phút':'chưa đặt mức trừ')+(c.grace?' · cho phép lệch '+c.grace+' phút':'')+'.'+(isAdmin()?'':' Chỉ quản trị sửa được giờ ca.')))}
+    h('div',{class:'small muted'},'Check-in sau giờ vào ca là đi trễ; check-out trước giờ ra ca là về sớm. Phút trễ + về sớm cộng lại để trừ lương: '+(c.perMin?money(c.perMin)+' / phút':'chưa đặt mức trừ')+(c.grace?' · cho phép lệch '+c.grace+' phút':'')+'. Ngày công chuẩn: '+stdDays()+' ngày / tháng.'+(isAdmin()?'':' Chỉ quản trị sửa được giờ ca.')))}
 function editShifts(){const c=shiftCfg();const rows=c.list.map(x=>({...x}));
-  const pm=h('input',{type:'number',min:'0',step:'100',value:c.perMin||'',placeholder:'VD: 1000'}),gr=h('input',{type:'number',min:'0',step:'1',value:c.grace||'',placeholder:'0'});
+  const pm=h('input',{type:'number',min:'0',step:'100',value:c.perMin||'',placeholder:'VD: 1000'}),gr=h('input',{type:'number',min:'0',step:'1',value:c.grace||'',placeholder:'0'}),sd=h('input',{type:'number',min:'1',max:'31',step:'0.5',value:stdDays()});
   const body=h('div',{class:'stack'},rows.map(x=>h('div',{style:'display:flex;gap:8px;align-items:end;flex-wrap:wrap'},h('label',{class:'f'},'Tên ca',h('input',{value:x.name,style:'width:110px',onchange:e=>x.name=e.target.value.trim()||('Ca '+x.k)})),h('label',{class:'f'},'Giờ vào ca',h('input',{type:'time',value:x.start,onchange:e=>x.start=e.target.value})),h('label',{class:'f'},'Giờ ra ca',h('input',{type:'time',value:x.end,onchange:e=>x.end=e.target.value})))),
-    h('label',{class:'f'},'Trừ lương mỗi phút trễ / về sớm (đ)',pm),h('label',{class:'f'},'Cho phép lệch (phút; 0 = trễ 1 phút cũng tính)',gr),
+    h('label',{class:'f'},'Trừ lương mỗi phút trễ / về sớm (đ)',pm),h('label',{class:'f'},'Cho phép lệch (phút; 0 = trễ 1 phút cũng tính)',gr),h('label',{class:'f'},'Ngày công chuẩn / tháng (lương theo tháng)',sd),
     h('div',{class:'small muted'},'Giờ mới áp dụng cho lịch từ hôm nay trở đi (trừ ngày đã check-in); ngày đã qua giữ giờ cũ. Ca có giờ ra nhỏ hơn giờ vào là ca qua đêm.'));
   modal('Giờ các ca & trừ lương',body,async()=>{for(const x of rows){if(!x.start||!x.end)fail(x.name+': nhập đủ giờ vào và ra ca.');if(x.start===x.end)fail(x.name+': giờ vào và ra ca phải khác nhau.')}
     if(num(pm.value)<0||num(gr.value)<0)fail('Số không được âm.');
-    await store.save('settings','shifts',{list:rows,perMin:num(pm.value),grace:Math.round(num(gr.value)),updatedAt:nowIso()});
+    if(!(num(sd.value)>0))fail('Ngày công chuẩn phải lớn hơn 0.');await store.save('settings','shifts',{list:rows,perMin:num(pm.value),grace:Math.round(num(gr.value)),stdDays:num(sd.value),updatedAt:nowIso()});
     const t=todayKey();for(const a of Object.values(S.attendance)){if(!(a.date>=t)||(a.date===t&&a.in)||!Array.isArray(a.plan))continue;
       const np=a.plan.map(p=>{const r=rows.find(x=>x.k===p.k);return r&&p.k!=='gio'?{...p,name:r.name,start:r.start,end:r.end}:p});if(JSON.stringify(np)===JSON.stringify(a.plan))continue;
       const o={...a,plan:np,updatedAt:nowIso()};delete o.id;await store.save('attendance',a.id,o)}
@@ -2249,6 +2250,49 @@ function showMonthDetail(s,rs){const c=shiftCfg();
   const tl=rs.reduce((x,a)=>x+attCalc(a).total,0);
   modal('Chấm công '+ccMonth.slice(5)+'/'+ccMonth.slice(0,4)+' · '+s.name,h('div',{class:'stack'},rows.length?h('div',{class:'tblwrap'},h('table',{},h('thead',{},h('tr',{},h('th',{},'Ngày'),h('th',{},'Lịch'),h('th',{},'Check-in / out'),h('th',{class:'r'},'Trễ (phút)'),h('th',{class:'r'},'Về sớm (phút)'),h('th',{}))),h('tbody',{},rows))):h('div',{class:'empty'},'Chưa có dữ liệu.'),
     h('div',{},h('b',{},'Tổng trễ + về sớm: '+minTxt(tl)),c.perMin?' · trừ lương '+money(tl*c.perMin):'')))}
+/* ---------- bảng lương (từ chấm công + hợp đồng) ----------
+   hợp đồng: payType 'thang'|'ca'|'gio', salary = đ/tháng | đ/ca | đ/giờ; settings/shifts.stdDays = ngày công chuẩn
+   điều chỉnh tháng: contracts/{pay_<staffId>_<YYYY-MM>} {type:'payslip', staffId, month, bonus, advance, other, note} (nhân viên chỉ thấy của mình) */
+const PAY_TYPES={thang:'Theo tháng',ca:'Theo ca',gio:'Theo giờ'};
+const PAY_UNIT={thang:'đ/tháng',ca:'đ/ca',gio:'đ/giờ'};
+const stdDays=()=>num((S.settings.shifts||{}).stdDays)||26;
+function ctFor(sid,month){const a=month+'-01',z=month+'-31';return Object.values(S.contracts).filter(c=>c.type!=='payslip'&&c.staffId===sid&&(!c.start||c.start<=z)&&(!c.end||c.end>=a)).sort((x,y)=>(y.start||'').localeCompare(x.start||''))[0]||null}
+const payAdjId=(sid,month)=>'pay_'+sid+'_'+month;
+function payRow(s,month){const recs=Object.values(S.attendance).filter(a=>a.staffId===s.id&&(a.date||'').startsWith(month));const ks=recs.map(a=>attCalc(a));
+  const c=ctFor(s.id,month);const type=(c&&c.payType)||'thang';const rate=c?num(c.salary):0;const cfg=shiftCfg();
+  const days=recs.filter(a=>a.status==='di-lam').length+recs.filter(a=>a.status==='nua-ngay').length*0.5;
+  const shifts=ks.reduce((x,k)=>x+k.slots.filter(r=>!r.absent&&!r.pending&&!r.off).length,0);
+  const hours=+(ks.reduce((x,k)=>x+k.worked,0)/60).toFixed(2);
+  const qty=type==='thang'?days:type==='ca'?shifts:hours;
+  const base=Math.round(type==='thang'?rate*Math.min(days,stdDays())/stdDays():rate*qty);
+  const allow=c?num(c.allowance):0;const lateMin=ks.reduce((x,k)=>x+k.total,0);const fine=Math.round(lateMin*cfg.perMin);
+  const adj=S.contracts[payAdjId(s.id,month)]||{};const bonus=num(adj.bonus),advance=num(adj.advance),other=num(adj.other);
+  return{s,c,type,rate,qty,days,shifts,hours,base,allow,lateMin,fine,bonus,advance,other,adj,net:base+allow+bonus-fine-advance-other}}
+const qtyTxt=r=>r.type==='thang'?nf(r.qty)+' / '+stdDays()+' ngày':r.type==='ca'?nf(r.qty)+' ca':nf(r.qty)+' giờ';
+function editPayAdj(r,month){const a=r.adj;const b=h('input',{type:'number',min:'0',step:'10000',value:a.bonus||''}),ad=h('input',{type:'number',min:'0',step:'10000',value:a.advance||''}),ot=h('input',{type:'number',min:'0',step:'10000',value:a.other||''}),nt=h('input',{value:a.note||''});
+  modal('Thưởng / khấu trừ · '+r.s.name+' · '+month.slice(5)+'/'+month.slice(0,4),h('div',{class:'grid2'},h('label',{class:'f'},'Thưởng (đ)',b),h('label',{class:'f'},'Tạm ứng (đ)',ad),h('label',{class:'f'},'Khấu trừ khác (đ, VD: bảo hiểm)',ot),h('label',{class:'f'},'Ghi chú',nt)),async()=>{
+    if([b,ad,ot].some(x=>num(x.value)<0))fail('Số tiền không được âm.');
+    await store.save('contracts',payAdjId(r.s.id,month),{type:'payslip',staffId:r.s.id,staffName:r.s.name,branchId:r.s.branchId||'main',month,bonus:num(b.value),advance:num(ad.value),other:num(ot.value),note:nt.value.trim(),updatedAt:nowIso()});VIEW_RENDER['cham-cong']()})}
+function payslipNode(r,month){const L=(k,v,b)=>h('tr',{},h('td',{},b?h('b',{},k):k),h('td',{class:'r'},b?h('b',{},v):v));const br=branchOf(r.s.branchId||'main');
+  return h('div',{class:'doc'},h('div',{class:'c'},h('b',{},br.name||''),h('h2',{},'PHIẾU LƯƠNG THÁNG '+month.slice(5)+'/'+month.slice(0,4))),
+    h('p',{},'Nhân viên: ',h('b',{},r.s.name),r.c&&r.c.position?' · '+r.c.position:''),
+    h('table',{},h('tbody',{},L('Kiểu lương',PAY_TYPES[r.type]+' · '+money(r.rate).replace(' đ','')+' '+PAY_UNIT[r.type]),L(r.type==='thang'?'Ngày công':r.type==='ca'?'Số ca làm':'Số giờ làm',qtyTxt(r)),L('Lương chính',money(r.base)),L('Phụ cấp',money(r.allow)),L('Thưởng',money(r.bonus)),
+      L('Trừ đi trễ / về sớm ('+r.lateMin+' phút)','− '+money(r.fine)),L('Tạm ứng','− '+money(r.advance)),L('Khấu trừ khác','− '+money(r.other)),L('THỰC LĨNH',money(r.net),true))),
+    r.adj.note?h('p',{},'Ghi chú: '+r.adj.note):null,h('div',{class:'sig'},h('div',{},h('b',{},'Người lập'),h('div',{},'(ký, ghi rõ họ tên)')),h('div',{},h('b',{},'Nhân viên'),h('div',{},'(ký, ghi rõ họ tên)'))))}
+function payTableNode(rows,month){const tot=rows.reduce((x,r)=>x+r.net,0);
+  return h('div',{class:'doc',style:'max-width:none'},h('div',{class:'c'},h('h2',{},'BẢNG LƯƠNG THÁNG '+month.slice(5)+'/'+month.slice(0,4)),h('div',{},branchName(curBranch))),
+    h('table',{},h('thead',{},h('tr',{},['Nhân viên','Kiểu lương','Mức','Công','Lương chính','Phụ cấp','Thưởng','Trừ trễ/sớm','Tạm ứng','Khấu trừ khác','Thực lĩnh','Ký nhận'].map(x=>h('th',{},x)))),
+      h('tbody',{},rows.map(r=>h('tr',{},h('td',{},r.s.name),h('td',{},PAY_TYPES[r.type]),h('td',{class:'r'},nf(r.rate)),h('td',{class:'r'},qtyTxt(r)),[r.base,r.allow,r.bonus,r.fine,r.advance,r.other].map(v=>h('td',{class:'r'},nf(v))),h('td',{class:'r'},h('b',{},nf(r.net))),h('td',{}))),
+        h('tr',{},h('td',{colspan:'10'},h('b',{},'Tổng cộng')),h('td',{class:'r'},h('b',{},nf(tot))),h('td',{})))))}
+function payBox(people){const month=ccMonth;const rows=people.map(s=>payRow(s,month));const mg=mgrOk();const tot=rows.reduce((x,r)=>x+r.net,0);const noCt=rows.filter(r=>!r.c);
+  return h('div',{class:'panel stack'},h('div',{class:'bar',style:'margin:0;flex-wrap:wrap;gap:6px'},h('h2',{class:'grow'},'Bảng lương tháng '+month.slice(5)+'/'+month.slice(0,4)),
+      mg&&rows.length?h('button',{class:'btn sm',onclick:()=>printDoc('Bảng lương '+month,payTableNode(rows,month),'bang-luong-'+month)},'In bảng lương'):null),
+    rows.length?h('div',{class:'tblwrap'},h('table',{class:'paytbl'},h('thead',{},h('tr',{},h('th',{},'Nhân viên'),h('th',{},'Kiểu lương'),['Công','Lương chính','Phụ cấp','Thưởng','Trừ trễ / sớm','Tạm ứng + khấu trừ','Thực lĩnh'].map(x=>h('th',{class:'r'},x)),h('th',{}))),
+      h('tbody',{},rows.map(r=>h('tr',{},h('td',{},h('b',{},r.s.name)),h('td',{},r.c?PAY_TYPES[r.type]:h('span',{class:'chip low'},'Chưa có hợp đồng'),r.c?h('div',{class:'small muted'},money(r.rate)+' '+PAY_UNIT[r.type].slice(2)):null),
+        h('td',{class:'r num'},qtyTxt(r)),h('td',{class:'r num'},money(r.base)),h('td',{class:'r num'},money(r.allow)),h('td',{class:'r num'},money(r.bonus)),h('td',{class:'r num'},r.fine?'− '+money(r.fine):'0 đ',r.lateMin?h('div',{class:'small muted'},r.lateMin+' phút'):null),h('td',{class:'r num'},r.advance+r.other?'− '+money(r.advance+r.other):'0 đ'),
+        h('td',{class:'r num'},h('b',{},money(r.net))),h('td',{},h('div',{style:'display:flex;gap:6px;justify-content:flex-end'},mg?h('button',{class:'btn sm ghost',onclick:()=>editPayAdj(r,month)},'Thưởng / trừ'):null,h('button',{class:'btn sm',onclick:()=>printDoc('Phiếu lương '+r.s.name+' '+month,payslipNode(r,month),'phieu-luong-'+month)},'Phiếu lương'))))))),
+      mg&&rows.length>1?h('div',{class:'small'},h('b',{},'Tổng quỹ lương: '),money(tot)):null):h('div',{class:'empty'},'Chưa có nhân viên.'),
+    h('div',{class:'small muted'},'Theo tháng = lương tháng × ngày công / '+stdDays()+' ngày chuẩn (tối đa đủ tháng); theo ca = mức × số ca có chấm công; theo giờ = mức × giờ check-in → check-out. Mọi kiểu đều trừ phút trễ + về sớm theo mức ở "Giờ các ca & trừ lương".'+(mg&&noCt.length?' Đặt kiểu và mức lương trong Tiện ích → Hợp đồng lao động.':'')))}
 VIEW_RENDER['cham-cong']=function(){const box=$('ccBody');if(!box)return;
   if(!ccDay)ccDay=todayKey();if(!ccMonth)ccMonth=todayKey().slice(0,7);
   const t=todayKey(),cfg=shiftCfg();const myDay=myAttDay();const mineA=me&&S.attendance[me.id+'_'+myDay];const todayA=me&&S.attendance[me.id+'_'+t];
@@ -2279,7 +2323,7 @@ VIEW_RENDER['cham-cong']=function(){const box=$('ccBody');if(!box)return;
       h('tbody',{},sum.map(r=>h('tr',{},h('td',{},h('b',{},r.s.name)),r.cells.map((x,i)=>h('td',{class:'r num'},i===8&&x?h('b',{},x):x)),h('td',{},h('button',{class:'btn sm',onclick:()=>showMonthDetail(r.s,r.rs)},'Chi tiết')))))),
       sum.length>1?h('div',{class:'small'},h('b',{},'Cả chi nhánh: '),minTxt(tot)+' trễ + về sớm'+(cfg.perMin?' · trừ '+money(tot*cfg.perMin):'')):null):h('div',{class:'empty'},'Chưa có dữ liệu.'),
     cfg.perMin?null:h('div',{class:'small muted'},'Chưa đặt mức trừ lương / phút'+(isAdmin()?' (bấm Sửa ở mục Giờ các ca & trừ lương).':'; nhờ quản trị đặt.')));
-  fillBox(box,...[meCard,mgrOk()?schedBox(staff):null,dayBox,monthBox,mgrOk()?shiftBox():null].filter(Boolean));
+  fillBox(box,...[meCard,mgrOk()?schedBox(staff):null,dayBox,monthBox,people.length?payBox(people):null,mgrOk()?shiftBox():null].filter(Boolean));
 };
 
 /* ---------- mã QR ngân hàng (VietQR) ---------- */
