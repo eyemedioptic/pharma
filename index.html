@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#ffffff">
-<meta name="app-build" content="20261214003734">
+<meta name="app-build" content="20261215020617">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1886,11 +1886,11 @@ const TI_GROUPS=[
   ['Quản lý đơn hàng',[['ban-hang:scan','Bán hàng bằng mã code'],['don-hang:all','Danh sách đơn hàng'],['don-hang:nhap','Đơn nháp'],['dat-hang','Đơn chờ xác nhận'],['khach','Khách hàng']]],
   ['Quản lý sản phẩm',[['kho','Sản phẩm'],['ton-kho','Kho hàng'],['can-nhap','Cần nhập bổ sung'],['nhap-hang','Nhập hàng'],['nhap-hang:scan','Nhập hàng bằng mã code'],['chinh-kho','Chỉnh kho']]],
   ['Tài chính & Báo cáo',[['so-quy','Sổ quỹ'],['bao-cao','Báo cáo doanh thu']]],
-  ['Hệ thống',[['cai-dat','Chi nhánh'],['cai-dat:staff','Nhân viên'],['doi-tac','Đối tác & CTV'],['hop-dong','Hợp đồng lao động'],['cham-cong','Chấm công'],['qr-bank','Mã QR Code ngân hàng']]]];
+  ['Hệ thống',[['cai-dat','Chi nhánh'],['cai-dat:staff','Nhân viên'],['doi-tac','Đối tác & CTV'],['hop-dong','Hợp đồng lao động'],['cham-cong','Chấm công'],['cham-cong:lich','Lịch làm việc'],['cham-cong:luong','Bảng lương'],['qr-bank','Mã QR Code ngân hàng']]]];
 const TI_NAME={};TI_GROUPS.forEach(g=>g[1].forEach(([k,l])=>{if(!k.endsWith(':scan')&&!TI_NAME[k.split(':')[0]])TI_NAME[k.split(':')[0]]=l}));Object.assign(TI_NAME,{toa:'Theo toa',lieu:'Theo liều','cai-dat':'Chi nhánh & nhân viên'});
 const todayKey=()=>dKey(new Date());
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-function goTile(key){const[v,arg]=key.split(':');if(arg==='scan'){openScanMode(v==='ban-hang'?'ban':'nhap');return}if(v==='don-hang')ordSt=arg==='nhap'?'nhap':'all';location.hash=v;show(v);if(arg==='staff')setTimeout(()=>{const e=$('staffList');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
+function goTile(key){const[v,arg]=key.split(':');if(arg==='scan'){openScanMode(v==='ban-hang'?'ban':'nhap');return}if(v==='don-hang')ordSt=arg==='nhap'?'nhap':'all';location.hash=v;show(v);const sid={staff:'staffList',lich:'ccSched',luong:'ccPay'}[arg];if(sid)setTimeout(()=>{const e=$(sid);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},60)}
 $('crumbBack').addEventListener('click',()=>{location.hash='tien-ich';show('tien-ich')});
 function tileHint(k){
   const br=curBranch;
@@ -1904,7 +1904,7 @@ function tileHint(k){
   return '';
 }
 VIEW_RENDER['tien-ich']=function(){const box=$('tiList');if(!box)return;
-  fillBox(box,...TI_GROUPS.map(([g,items])=>{const vis=items.filter(([k])=>viewAllowed(k.split(':')[0]));if(!vis.length)return null;
+  fillBox(box,...TI_GROUPS.map(([g,items])=>{const vis=items.filter(([k])=>viewAllowed(k.split(':')[0])&&(k!=='cham-cong:lich'||mgrOk()));if(!vis.length)return null;
     return h('div',{class:'tigroup'},h('h3',{},g),h('div',{class:'tilist'},vis.map(([k,l])=>{const t=tileHint(k);return h('button',{class:'tirow',onclick:()=>goTile(k)},h('span',{class:'lb'},l),t?h('span',{class:'small muted'},t):null,h('span',{class:'chev','aria-hidden':'true'},'›'))})))}).filter(Boolean));
 };
 
@@ -2220,7 +2220,7 @@ async function copyWeek(staff,days){let n=0;for(const s of staff)for(const d of 
 let ccWeek='';
 function schedBox(staff){if(!ccWeek)ccWeek=weekStart(todayKey());const t=todayKey();const days=[...Array(7)].map((_,i)=>addDays(ccWeek,i));
   const go=k=>{ccWeek=k;VIEW_RENDER['cham-cong']()};
-  return h('div',{class:'panel stack'},h('div',{class:'bar',style:'margin:0;flex-wrap:wrap;gap:6px'},h('h2',{class:'grow'},'Lịch làm việc · '+days[0].slice(8)+'/'+days[0].slice(5,7)+' – '+dShow(new Date(days[6]+'T00:00'))),
+  return h('div',{class:'panel stack',id:'ccSched'},h('div',{class:'bar',style:'margin:0;flex-wrap:wrap;gap:6px'},h('h2',{class:'grow'},'Lịch làm việc · '+days[0].slice(8)+'/'+days[0].slice(5,7)+' – '+dShow(new Date(days[6]+'T00:00'))),
       h('button',{class:'btn sm',onclick:()=>go(addDays(ccWeek,-7))},'‹ Tuần trước'),h('button',{class:'btn sm',onclick:()=>go(weekStart(t))},'Tuần này'),h('button',{class:'btn sm',onclick:()=>go(addDays(ccWeek,7))},'Tuần sau ›'),
       staff.length?confirmBtn('Chép lịch tuần trước',()=>copyWeek(staff,days),'btn sm'):null),
     h('div',{class:'small muted'},'Bấm vào ô để xếp Ca 1, 2, 3 hoặc làm theo giờ.'),
@@ -2285,7 +2285,7 @@ function payTableNode(rows,month){const tot=rows.reduce((x,r)=>x+r.net,0);
       h('tbody',{},rows.map(r=>h('tr',{},h('td',{},r.s.name),h('td',{},PAY_TYPES[r.type]),h('td',{class:'r'},nf(r.rate)),h('td',{class:'r'},qtyTxt(r)),[r.base,r.allow,r.bonus,r.fine,r.advance,r.other].map(v=>h('td',{class:'r'},nf(v))),h('td',{class:'r'},h('b',{},nf(r.net))),h('td',{}))),
         h('tr',{},h('td',{colspan:'10'},h('b',{},'Tổng cộng')),h('td',{class:'r'},h('b',{},nf(tot))),h('td',{})))))}
 function payBox(people){const month=ccMonth;const rows=people.map(s=>payRow(s,month));const mg=mgrOk();const tot=rows.reduce((x,r)=>x+r.net,0);const noCt=rows.filter(r=>!r.c);
-  return h('div',{class:'panel stack'},h('div',{class:'bar',style:'margin:0;flex-wrap:wrap;gap:6px'},h('h2',{class:'grow'},'Bảng lương tháng '+month.slice(5)+'/'+month.slice(0,4)),
+  return h('div',{class:'panel stack',id:'ccPay'},h('div',{class:'bar',style:'margin:0;flex-wrap:wrap;gap:6px'},h('h2',{class:'grow'},'Bảng lương tháng '+month.slice(5)+'/'+month.slice(0,4)),
       mg&&rows.length?h('button',{class:'btn sm',onclick:()=>printDoc('Bảng lương '+month,payTableNode(rows,month),'bang-luong-'+month)},'In bảng lương'):null),
     rows.length?h('div',{class:'tblwrap'},h('table',{class:'paytbl'},h('thead',{},h('tr',{},h('th',{},'Nhân viên'),h('th',{},'Kiểu lương'),['Công','Lương chính','Phụ cấp','Thưởng','Trừ trễ / sớm','Tạm ứng + khấu trừ','Thực lĩnh'].map(x=>h('th',{class:'r'},x)),h('th',{}))),
       h('tbody',{},rows.map(r=>h('tr',{},h('td',{},h('b',{},r.s.name)),h('td',{},r.c?PAY_TYPES[r.type]:h('span',{class:'chip low'},'Chưa có hợp đồng'),r.c?h('div',{class:'small muted'},money(r.rate)+' '+PAY_UNIT[r.type].slice(2)):null),
